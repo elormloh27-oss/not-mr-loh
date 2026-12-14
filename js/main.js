@@ -78,22 +78,39 @@
     start();
   }
 
-  var items = document.querySelectorAll(".reveal");
+  var items = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+  function revealEl(el, delay) {
+    if (el.classList.contains("in")) return;
+    setTimeout(function () { el.classList.add("in"); }, delay || 0);
+  }
+  function byPosition(a, b) {
+    var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    return (ra.top - rb.top) || (ra.left - rb.left);
+  }
+  /* Scroll checker fallback: guarantees reveal on mobile browsers where
+     IntersectionObserver callbacks can lag during momentum scrolling. */
+  var ticking = false;
+  function checkInView() {
+    var hits = items.filter(function (el) {
+      if (el.classList.contains("in")) return false;
+      var r = el.getBoundingClientRect();
+      return r.top < window.innerHeight * 0.92 && r.bottom > 0;
+    }).sort(byPosition);
+    hits.forEach(function (el, i) { revealEl(el, i * 70); });
+    ticking = false;
+  }
+  function onScroll() {
+    if (!ticking) { ticking = true; requestAnimationFrame(checkInView); }
+  }
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (entries) {
-      var hits = entries.filter(function (en) { return en.isIntersecting; });
-      hits.sort(function (a, b) {
-        var ra = a.target.getBoundingClientRect(), rb = b.target.getBoundingClientRect();
-        return (ra.top - rb.top) || (ra.left - rb.left);
-      });
-      hits.forEach(function (en, i) {
-        var el = en.target;
-        io.unobserve(el);
-        setTimeout(function () { el.classList.add("in"); }, i * 90);
-      });
-    }, { threshold: 0.12 });
+      var hits = entries.filter(function (en) { return en.isIntersecting; })
+        .map(function (en) { return en.target; }).sort(byPosition);
+      hits.forEach(function (el, i) { io.unobserve(el); revealEl(el, i * 70); });
+    }, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
     items.forEach(function (el) { io.observe(el); });
-  } else {
-    items.forEach(function (el) { el.classList.add("in"); });
   }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+  checkInView();
 })();
