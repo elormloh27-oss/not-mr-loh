@@ -81,11 +81,15 @@
   var items = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) {
-          en.target.classList.add("in");
-          io.unobserve(en.target);
-        }
+      var hits = entries.filter(function (en) { return en.isIntersecting; });
+      hits.sort(function (a, b) {
+        var ra = a.target.getBoundingClientRect(), rb = b.target.getBoundingClientRect();
+        return (ra.top - rb.top) || (ra.left - rb.left);
+      });
+      hits.forEach(function (en, i) {
+        var el = en.target;
+        io.unobserve(el);
+        setTimeout(function () { el.classList.add("in"); }, i * 90);
       });
     }, { threshold: 0.12 });
     items.forEach(function (el) { io.observe(el); });
